@@ -6,6 +6,7 @@
 *Embedded Battery Management System · MATLAB/Simulink · STM32L476RG · ESP32 · CAN 2.0B · ISO 26262-inspired academic approach*
  
 <br>
+
 [![MATLAB](https://img.shields.io/badge/MATLAB-Simulink%20%7C%20Stateflow-0076A8?logo=mathworks&logoColor=white)](https://www.mathworks.com/)
 [![STM32](https://img.shields.io/badge/STM32-NUCLEO--L476RG-03234B?logo=stmicroelectronics&logoColor=white)](https://www.st.com/)
 [![ESP32](https://img.shields.io/badge/ESP32-Node32S-E7352C?logo=espressif&logoColor=white)](https://www.espressif.com/)
@@ -13,6 +14,7 @@
 [![ISO 26262](https://img.shields.io/badge/ISO%2026262-inspired-2E7D32)](https://www.iso.org/standard/68383.html)
  
 </div>
+
 > **Original project material — all rights reserved.** Reuse requires prior written authorization, subject to applicable law, GitHub's terms, and third-party licenses. [Read the rights and reuse notice](LICENSE).
  
  
@@ -29,6 +31,7 @@ Discover the two main demonstrations of the Automotive BMS system: validation on
     <img src="docs/image/IMG_1358.png" alt="HIL bench: ESP32, STM32, relay, and monitoring on two computers" width="650">
   </a>
 </p>
+
 **HIL Video (embedded playback if supported by GitHub):**
  
  
@@ -45,6 +48,7 @@ Nominal-operation, overvoltage (OVP), undervoltage (UVP), overtemperature (OTP),
     <img src="docs/image/PIL_FINAL.png" alt="Processor-in-the-Loop validation on STM32 with Simulink Coverage" width="650">
   </a>
 </p>
+
 **PIL Video (embedded playback if supported by GitHub):**
  
 [▶ Watch the PIL Validation](https://github.com/user-attachments/assets/b72ff9d8-cc0f-4915-b42c-9496ed0b240d)
@@ -65,6 +69,7 @@ This repository contains the complete implementation of an **automotive BMS cont
 3. a **Stateflow supervisor** manages operating modes and cell protections (overvoltage, undervoltage, overtemperature, overcurrent); the STM32 integration separately monitors CAN communication loss;
 4. C code is generated with **Embedded Coder**, progressively validated through **MIL → SIL → PIL**, and then deployed to an **STM32L476RG**;
 5. the cell is then emulated on an **ESP32** communicating with the STM32 over **CAN 2.0B**; faults are injected in real time, and the relay command is observed. Controller execution is measured with DWT; physical contact-switching time is estimated separately.
+
 ### Key Figures
  
 The following values summarize the original project evidence; the complete HIL test campaign has not been revalidated after the CAN-integration corrections. Reported SOC errors are expressed in SOC percentage points and were obtained on the tested 1800 s WLTP cycle.
@@ -105,6 +110,7 @@ The following values summarize the original project evidence; the complete HIL t
 - [Limitations and Future Work](#limitations-and-future-work)
 - [Authorship and Use](#authorship-and-use)
 - [Author](#author)
+
 ---
  
 # Part 1 — Model-Based Design: From the Simulink Model to PIL
@@ -117,6 +123,7 @@ The top-level model `BMS_controller.slx` clearly separates the **environment** (
 <p align="center">
   <img src="docs/image/bms.png" alt="Top-level Simulink model: Plant_Battery and Controller_BMS" width="90%">
 </p>
+
 ## 1.2 Electrothermal Cell Model (Plant)
  
 A Thévenin model with one RC network, coupled to a first-order thermal model and Coulomb counting to provide the ground-truth SOC:
@@ -141,9 +148,11 @@ Convention: `I > 0` during discharge, `I < 0` during regenerative braking. The o
 <p align="center">
   <img src="docs/image/battery.png" alt="Plant_Battery subsystem: cell_physics function and integrators" width="85%">
 </p>
+
 <p align="center">
   <img src="docs/image/SIL1.png" alt="Cell voltage, current, and temperature profiles over the 1800 s WLTP driving cycle" width="85%">
 </p>
+
 The `cell_physics` block computes the derivatives (`V1_dot`, `T_dot`, `soc_dot`); the integrators close the state loop. The relay acts as a switch on the requested current.
  
 ## 1.3 Neural Network-Based SOC Estimation
@@ -175,6 +184,7 @@ Training and weight extraction are handled by MATLAB scripts (`RNA.m`, `extract_
 <p align="center">
   <img src="docs/image/F2.png" alt="MATLAB neural network training and SOC estimation over the WLTP cycle" width="85%">
 </p>
+
 ## 1.4 Stateflow Safety Supervisor
  
 `Controller_BMS` combines the SOC estimator and a Stateflow finite-state machine that produces `derating`, `fault_code`, and `relay`.
@@ -182,11 +192,13 @@ Training and weight extraction are handled by MATLAB scripts (`RNA.m`, `extract_
 <p align="center">
   <img src="docs/image/controller.png" alt="Controller_BMS subsystem: soc_estimator and Stateflow chart" width="75%">
 </p>
+
 The chart contains four states; outputs are set upon entry into each state.
  
 <p align="center">
   <img src="docs/image/F3.png" alt="Simulink Stateflow chart: INIT, NORMAL, DERATING, and EMERGENCY_STOP" width="50%">
 </p>
+
 | State | `relay` | `derating` | `fault_code` | Role |
 | --- | :---: | :---: | :---: | --- |
 | `INIT` | 0 | 0 | 0 | Initialization, relay open; transition to `NORMAL` after 10 calculation steps (`after(10, tick)`) |
@@ -217,11 +229,13 @@ Code is generated using **Embedded Coder** (`ert.tlc`) for the NUCLEO-L476RG boa
 <p align="center">
   <img src="docs/image/CONFG2.png" alt="Configuration Parameters: Hardware Implementation, STM32L4xx Based" width="60%">
 </p>
+
 The associated **STM32CubeMX** project configures the CAN bus (bxCAN, 500 kbit/s: prescaler 10, 13 + 2 time quanta around the synchronization quantum, for a total of 16 quanta per bit) and the pins used by the bench.
  
 <p align="center">
   <img src="docs/image/STMFINAL.png" alt="STM32CubeMX: CAN1 on PA11/PA12, LD2 on PA5" width="75%">
 </p>
+
 | Pin | Function |
 | --- | --- |
 | PA11 / PA12 | CAN1_RX / CAN1_TX (to the SN65HVD230 transceiver) |
@@ -246,6 +260,7 @@ SIL therefore represents an intermediate step between model validation and execu
 <p align="center">
   <img src="docs/image/SIL_FINAL.png" alt="SIL simulation of the BMS controller in Simulink" width="90%">
 </p>
+
 ### Back-to-Back Validation (MIL vs SIL)
  
 The direct comparison between model simulation (**MIL**) and execution of the compiled C code (**SIL**) in the *Simulation Data Inspector* shows **2 Match, 0 Mismatch** for the compared signals over the **1800 s** WLTP cycle. The overlapping curves and the difference displayed in the comparison window illustrate agreement between the two executions for this scenario and the configured tolerances.
@@ -253,6 +268,7 @@ The direct comparison between model simulation (**MIL**) and execution of the co
 <p align="center">
   <img src="docs/image/SILETPILGRAPHE.png" alt="Back-to-Back validation: 2 Match, 0 Mismatch between compared executions" width="85%">
 </p>
+
 This result serves as a non-regression check for the signals actually compared; it does not, by itself, mean that every safety path was exercised. **PIL** validation on the STM32 and **HIL** validation over the CAN bus complete the process.
  
 ### PIL Validation (Processor-in-the-Loop) — STM32L476RG
@@ -264,11 +280,13 @@ SOC estimation follows the reference throughout the 1800 s cycle (SOC decreasing
 <p align="center">
   <img src="docs/image/FINALPIL.png" alt="Scope_SOC: estimated SOC and reference SOC over the WLTP cycle" width="85%">
 </p>
+
 The absolute error remains below 1,4 percentage points throughout the cycle; it increases toward the end of the cycle, when the current demands become more pronounced.
  
 <p align="center">
   <img src="docs/image/ERROR_PIL_FINAL.png" alt="Scope_Erreur_SOC: absolute SOC estimation error in PIL" width="85%">
 </p>
+
 | Metric (PIL, STM32L476RG) | Value | Project acceptance criterion |
 | --- | --- | --- |
 | WLTP cycle duration | 1800 s (full cycle) | 1800 s |
@@ -285,9 +303,11 @@ The PIL simulation runs with **Simulink Coverage** enabled: the `Controller_BMS 
 <p align="center">
   <img src="docs/image/PIL_FINAL.png" alt="PIL simulation with Simulink Coverage enabled" width="90%">
 </p>
+
 <p align="center">
   <img src="docs/image/Rapport_Coverage_MCDC_BMS.png" alt="Model coverage report: decisions, conditions, MC/DC, and execution" width="75%">
 </p>
+
 ---
  
 # Part 2 — HIL Bench and Technical Validation
@@ -300,6 +320,7 @@ The cell is taken out of the simulation and emulated in real time on a dedicated
 <p align="center">
   <img src="docs/image/IMG_1358.png" alt="Complete HIL bench: ESP32, NUCLEO-L476RG, CAN bus, relay, and monitoring on two PCs" width="85%">
 </p>
+
 | Subsystem | Hardware reference | Role |
 | --- | --- | --- |
 | Plant (emulator) | ESP32 Node32S (dual-core, 240 MHz) | Cell emulation, WLTP profile, fault injection |
@@ -331,6 +352,7 @@ Files: `Firmware_ESP32_Plant/BMS_Plant_ESP32.ino` and `wltp_data.h`.
 - Deterministic 10 Hz loop: reads the WLTP current profile, performs Coulomb counting, computes RC dynamics, calculates voltage, and runs a simplified thermal model.
 - **TWAI** driver (ESP32 CAN controller) configured at 500 kbit/s.
 - Live fault injection through the serial connection:
+
 | Command | Scenario | Forced quantity |
 | --- | --- | --- |
 | `0` | Nominal | WLTP profile |
@@ -347,6 +369,7 @@ Files: `Firmware_STM32_Controller/BMS_STM32_HIL/Core/Src/main.c` and `Controller
 - **One calculation step per frame**: `Controller_BMS_step()` executes the SOC estimator and Stateflow; the `Controller_BMS_Y.relay` output drives pin PA5.
 - **Communication watchdog**: the timestamp of the last valid frame is compared against `HAL_GetTick()`; if more than 300 ms pass without a frame, the relay is opened (fail-safe behavior).
 - **Performance measurement**: hardware cycle counter `DWT->CYCCNT` around model execution.
+
 ## 2.5 Test Matrix and Experimental Results
  
 ### Validation Matrix
@@ -398,6 +421,7 @@ A green LED is wired to the safety circuit to provide remote visual indication o
  
 - **Off** = relay closed during nominal operation (`NORMAL` mode).
 - **On** = relay open / Safe State active following a fault (`EMERGENCY_STOP` mode).
+
 The NUCLEO's LD2 LED also follows pin PA5. Note: the **external green LED** may have a different active polarity from the **onboard LD2**; the states above describe the external LED convention used on the bench.
  
 | Wiring overview (ESP32, 2 × SN65HVD230, NUCLEO, relay, status LED) | Safety trip (green LED on, relay open) |
@@ -491,6 +515,7 @@ Automotive-BMS-MBD-HIL/
 5. **ESP32 firmware**: open `BMS_Plant_ESP32.ino` (with `wltp_data.h`), select an ESP32 board, and upload the firmware.
 6. **CAN wiring**: ESP32 → SN65HVD230 no. 1; CANH ↔ CANH, CANL ↔ CANL, common ground; SN65HVD230 no. 2 → PA11 (RX) / PA12 (TX); relay input on PA5.
 7. **Testing**: open the ESP32 serial monitor at 115 200 baud and send `0` through `4` to inject scenarios; observe the relay, LD2 LED, and STM32CubeIDE *Live Expressions*.
+
 ## Limitations and Future Work
  
 - The relay is not fed back to the plant on the HIL bench (no return frame): an injected fault remains applied until command `0` is issued, whereas the relay → current loop is closed in simulation (MIL/PIL).
@@ -501,6 +526,7 @@ Automotive-BMS-MBD-HIL/
 - C code statement coverage is 78 % in PIL on the nominal cycle; extending PIL tests with fault scenarios could bring coverage closer to 100 %.
 - Moving to a multi-cell high-voltage pack would require modeling balancing and dedicated measurement ICs (such as BQ76PL455 or LTC6811).
 - Future directions: comparison with an extended Kalman filter, SOH estimation based on changes in R_0, sensor noise and diagnostics, migration to CAN FD, and a bench using a real cell and current sensor.
+
 ---
  
 ## Authorship and Use
@@ -547,6 +573,7 @@ The 0,233 pp figure was measured on the same trajectory the network had learned:
 - **One training simulation.** The normalization constants in `soc_nn_core.m` match the limits of `bms_data.mat`: I from −2,16 to 6,64 A, V from 3,645 to 4,220 V, T from 25,0 to 27,6 °C, SOC from 62,1 to 95,0 %.
 - **Temperature used as a clock.** In that simulation, T rises while SOC falls (T–SOC correlation = −0,96). The network learned "T rises = SOC falls" instead of the voltage–current–SOC relation.
 - **Test not independent.** The test points were picked at random among points 0,1 s apart on the same curve; `RNA.m` computed the error on all data (`net(X)`); PIL replayed the same scenario; the Rate Limiter started at `SOC_init`, which is also the true initial SOC.
+
 Changing only the initial SOC or temperature of the plant in MIL raised the MAE of the initial network to 25–56 pp (table in V2.4). The problem came from the data and the test protocol, not from the network architecture, Embedded Coder, or the STM32.
  
 ## V2.2 Changes Made
@@ -592,6 +619,7 @@ end
  
 <details>
 <summary><b>Iteration log V0 → V7</b> (each change, its reason and its measured effect)</summary>
+
 | Version | Change | MIL result (MAE / Max, pp) |
 | --- | --- | --- |
 | V0 | Initial network (3 inputs, one simulation) | S0 0,23 / 1,33; S1–S3: 25 to 56 |
@@ -606,6 +634,7 @@ end
 V2 and V6 made one indicator worse; they were kept because the change is correct (V2: fusion smooths the peaks; V6: fail-safe start) and the cause was fixed in the next step. No parameter was tuned to improve one particular scenario.
  
 </details>
+
 ## V2.3 Acceptance Criteria
  
 Fixed before the final tests, from Berger et al., *"Defining 'Better' in the World of BMS Algorithms"* (RWTH Aachen / Forschungszentrum Jülich, engrXiv preprint): an accuracy of 3–5 pp was accepted in the past and 1–3 pp is often required today; these are **maximum** errors, and their validation example uses max ≤ 5 pp and RMSE ≤ 3 pp.
@@ -641,14 +670,17 @@ S6 was run once, after the version was frozen. In every scenario inside the doma
 <p align="center">
   <img src="docs/image_version2/SOC_BEFORE_AFTER.png" alt="Left: MAE of the initial network and of the revised estimator for S0 to S3 (log scale). Right: maximum error after convergence of the revised estimator for each scenario against the 2 pp criterion" width="95%">
 </p>
+
 <p align="center">
   <img src="docs/image_version2/MIL_S0_SOC.png" alt="Scope_SOC, scenario S0: true SOC (blue) and revised estimate (yellow) over 1800 s" width="85%">
   <br><em>S0 in MIL (Scope_SOC): true SOC (blue) and estimate (yellow). The estimate starts below the true SOC, joins it at about 400 s, then follows every variation.</em>
 </p>
+
 <p align="center">
   <img src="docs/image_version2/NN_TEST_UNSEEN.png" alt="Offline test of the network alone on the 10 simulations never seen in training" width="60%">
   <br><em>Offline test of the network alone (no Coulomb counting) on the 10 simulations kept out of training. The peaks near full charge at low current are smoothed by the hybrid estimator in Simulink, but not the bias above 90 % (S7).</em>
 </p>
+
 | S5 — true and estimated SOC | S5 — error |
 | --- | --- |
 | <img src="docs/image_version2/MIL_S5_SOC.png" alt="S5: true SOC goes negative at the end of the run" width="100%"> | <img src="docs/image_version2/MIL_S5_ERROR.png" alt="S5: error low until 1450 s, then grows below 5 % SOC" width="100%"> |
@@ -657,12 +689,14 @@ S6 was run once, after the version was frozen. In every scenario inside the doma
   <img src="docs/image_version2/MIL_S7_CHARGE.png" alt="S7: true and estimated SOC during charge, error grows above 89 % SOC" width="55%">
   <br><em>S7 (charge, out of scope): the gap appears above about 89 % SOC.</em>
 </p>
+
 ## V2.5 Robustness: Why a Neural Network?
  
 In Simulink, the measured current is exact and the estimator capacity equals the plant capacity, so Coulomb counting alone would look almost perfect. Two realistic faults were added and the hybrid estimator was compared with Coulomb counting alone (K = 0, same initialization), under S0 conditions:
  
 - **R1 — current sensor offset +50 mA:** `Bias` block (0,05) on the measured current, between the Zero-Order Hold and `Controller_BMS`. The plant is unchanged.
 - **R2 — aged battery, capacity −10 %:** in `cell_physics`, Cn = 0,9 × 2,5 × 3600. The estimator keeps 2,5 Ah.
+
 | Test | Estimator | MAE | Max | Max t > 300 s (≤ 2) | RMSE (≤ 3) | Verdict |
 | --- | --- | --- | --- | --- | --- | --- |
 | R1: offset +50 mA | Coulomb counting alone | 3,43 | 3,93 | 3,93 | 3,44 | ❌ Fail |
@@ -677,6 +711,7 @@ The values match a hand calculation (R1: initial error ≈ 3 pp + drift 0,05 A �
 - **SIL:** `Controller_BMS` model block in *Software-in-the-loop* mode; Embedded Coder (`ert.tlc`) code compiled and run on the host PC (MinGW).
 - **PIL:** `Controller_BMS` model block in *Processor-in-the-loop* mode; *Hardware board* = STM32L4xx Based, local STM32CubeMX project, NUCLEO-L476RG at 80 MHz over ST-LINK / SWD. The plant stays in Simulink.
 - **Back-to-back:** the logged `soc_est` of each run is compared sample by sample with the MIL run.
+
 | Level | Where the controller runs | MAE | Max | Max t > 300 s | RMSE | Difference vs MIL |
 | --- | --- | --- | --- | --- | --- | --- |
 | MIL | Simulink (Normal mode) | 0,48 | 3,11 | 0,99 | 0,95 | — |
@@ -702,10 +737,12 @@ The earlier ≈ 1,3 ms was measured with the DWT counter in the HIL firmware (in
 | <img src="docs/image_version2/SIL_S0.png" alt="SIL S0: true and estimated SOC, error over 1800 s" width="100%"> | <img src="docs/image_version2/PIL_S0.png" alt="PIL S0: true SOC and SOC estimated by the code running on the STM32, error over 1800 s" width="100%"> |
  
 <p align="center"><em>The SIL and PIL curves are identical to MIL: error 3,1 pp at start, below 0,5 pp after 400 s.</em></p>
+
 <p align="center">
   <img src="docs/image_version2/PIL_BENCH.jpg" alt="NUCLEO-L476RG connected over USB / ST-LINK to the laptop running the PIL simulation" width="55%">
   <br><em>PIL run: NUCLEO-L476RG connected over USB / ST-LINK, plant simulated in Simulink.</em>
 </p>
+
 | Profiling report: summary and feasibility checks | Profiling report: execution times and CPU |
 | --- | --- |
 | <img src="docs/image_version2/PIL_PROFILING_SUMMARY.png" alt="Code execution profiling report: summary and feasibility checks passed" width="100%"> | <img src="docs/image_version2/PIL_PROFILING_CPU.png" alt="Code execution profiling report: execution times and CPU utilization" width="100%"> |
@@ -715,6 +752,7 @@ The earlier ≈ 1,3 ms was measured with the DWT counter in the HIL firmware (in
 - The STM32 firmware in `Firmware_STM32_Controller/` and its `Controller_BMS.c` are still the **initial version** (3-input network). The HIL results in Part 2 (6 / 6 scenarios, FTTI budget) were obtained with it and have not been repeated with the revised estimator.
 - Before the next HIL run: `soc_estimator` contains `TS = 0.01` written in the code, while the HIL bench runs one step every 100 ms. Coulomb counting and the I_f filter would be wrong by a factor of 10; the sample time must match the actual step.
 - Regenerating `Controller_BMS.c` will remove the `EMERGENCY_STOP` exit that was added by hand (Section 2.7); it must first be moved into the Stateflow chart.
+
 ## V2.8 Updated Limitations
  
 - **Validated domain (MIL):** discharge with regenerative braking phases (WLTP cycle and a square-wave profile), SOC ≥ 5 %.
@@ -725,6 +763,7 @@ The earlier ≈ 1,3 ms was measured with the DWT counter in the HIL firmware (in
 - **Same model for training and test:** the network is trained and tested on the same 1-RC model (same OCV table); a real cell will be harder.
 - **Ideal sensors** in Simulink, except in R1.
 - **SIL and PIL** were run on S0 only; the other scenarios are MIL results.
+
 ## V2.9 Reproducing the Revised Estimator
  
 1. In `Model_Based_Design_Simulink/`, run `CELLULE.m` → `bms_dataset.mat` (60 simulations).
@@ -732,6 +771,7 @@ The earlier ≈ 1,3 ms was measured with the DWT counter in the HIL firmware (in
 3. MIL: set the `Controller_BMS` block to *Normal* mode, run `init_bms`, run the model (1800 s), then run the measurement script below. (`init_bms` clears the workspace, so run it **before** the simulation.)
 4. Scenarios: in `Plant_Battery`, set the SOC integrator initial condition, `Integrator1` (temperature) and `T_amb` in `cell_physics`; keep `SOC_init = 0.95`.
 5. SIL / PIL: set the `Controller_BMS` block to *Software-in-the-loop* or *Processor-in-the-loop*. After changing the configuration, delete the `slprj` folder before the next run.
+
 **Measurement script** (`To Workspace` blocks in *Array* format):
  
 ```matlab
@@ -748,6 +788,7 @@ fprintf('MAE %.2f | Max %.2f | Max t>300s %.2f | RMSE %.2f  (pp)\n', ...
  
 <details>
 <summary><b>Test settings</b> (S0 → S8, R1, R2)</summary>
+
 | Test | Initial SOC | T start (°C) | T_amb (°C) | Profile / change |
 | --- | --- | --- | --- | --- |
 | S0 | 0,95 | 25 | 25 | WLTP cycle (`init_bms.m`) |
@@ -783,3 +824,4 @@ ts_I = timeseries(I_prof, double(t_prof));            % t >= 1500 s: rest
 ```
  
 </details>
+
